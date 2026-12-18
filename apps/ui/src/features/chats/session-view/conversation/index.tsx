@@ -6,6 +6,7 @@ import {
 	getMediaAltText,
 	getNewChatOffer,
 	getSafeMediaUrl,
+	isAdminLinkWidget,
 	type NewChatOffer,
 	type StudioChatArtifactWidgetDraft,
 } from '@studio/agent/protocol/chat-artifacts';
@@ -18,13 +19,16 @@ import {
 } from '@studio/agent/protocol/errors';
 import { isStudioCustomEntryOfType } from '@studio/agent/protocol/sessions/entry-types';
 import { formatUsageCapNotice } from '@studio/common/lib/studio-assistant-quota';
-import { VisuallyHidden } from '@studio/ds';
+import { Button, VisuallyHidden } from '@studio/ds';
 import { replaceEqualDeep } from '@tanstack/react-query';
+import { WordPressIcon } from '@studio/ds/icons';
 import { __, sprintf } from '@wordpress/i18n';
+import { UserRoundIcon } from 'lucide-react';
 import { Fragment, memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getSubmittedInputIds } from '@/data/agent-runs/store';
 import { useUserLocale } from '@/data/queries/use-user-locale';
 import { useStudioAssistantQuota } from '@/data/queries/use-assistant-quota';
+import { useOptionalSessionPreviewUI } from '@/data/use-session-ui';
 import { ImageGallery, type GalleryImage } from './image-gallery';
 import { AgentQuestionBatch } from '@/features/chats/session-view/conversation/agent-question';
 import { ConfirmationCard } from '@/features/chats/session-view/conversation/confirmation-card';
@@ -75,6 +79,9 @@ const ChatArtifact = memo( function ChatArtifact( {
 		if ( offer ) {
 			flush( index );
 			rows.push( <NewChatOfferCard key={ index } offer={ offer } onStart={ onStartChat } /> );
+		} else if ( isAdminLinkWidget( widget ) ) {
+			flush( index );
+			rows.push( <AdminLinkArtifact key={ index } widget={ widget } /> );
 		} else {
 			images.push( {
 				image: getLocalMediaPath( widget ),
@@ -86,6 +93,22 @@ const ChatArtifact = memo( function ChatArtifact( {
 	flush( widgets.length );
 	return <div className={ styles.mediaArtifacts }>{ rows }</div>;
 } );
+
+// The agent curated wp-admin and checked it. Opens as the Staff account when
+// there is one, and as wp-admin itself when it's curated for everyone.
+function AdminLinkArtifact( { widget }: { widget: StudioChatArtifactWidgetDraft } ) {
+	const preview = useOptionalSessionPreviewUI();
+	const isStaff = Boolean( widget.widgetProps.user );
+	return (
+		<div className={ styles.adminLinkArtifact }>
+			<span>{ isStaff ? __( 'The staff admin is ready.' ) : __( 'wp-admin is ready.' ) }</span>
+			<Button onClick={ () => preview?.navigate( String( widget.widgetProps.path ) ) }>
+				{ isStaff ? <UserRoundIcon /> : <WordPressIcon /> }
+				{ isStaff ? __( 'Open staff admin' ) : __( 'Open wp-admin' ) }
+			</Button>
+		</div>
+	);
+}
 
 // In-flow marker for a turn that ended in an error. The proxy's quota
 // refusals get dedicated copy instead of the raw provider message: the
